@@ -186,8 +186,14 @@ mediaInput.addEventListener('change', () => {
   }
 
   releaseMedia();
-  activeObjectUrl = URL.createObjectURL(file);
-  const objectUrl = activeObjectUrl;
+  const mediaUrl = new URL(URL.createObjectURL(file));
+  if (mediaUrl.protocol !== 'blob:' || mediaUrl.origin !== window.location.origin) {
+    URL.revokeObjectURL(mediaUrl.href);
+    mediaStatus.textContent = 'Could not load this media file.';
+    return;
+  }
+  activeObjectUrl = mediaUrl.href;
+  const objectUrl = mediaUrl.href;
 
   if (file.type.startsWith('video/')) {
     const video = document.createElement('video');
