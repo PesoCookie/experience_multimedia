@@ -57,7 +57,7 @@ try {
 
 const positions = new Float32Array(PARTICLE_COUNT * 3);
 const sizes = new Float32Array(PARTICLE_COUNT);
-const phases = new Float32Array(PARTICLE_COUNT);
+const wanderPhases = new Float32Array(PARTICLE_COUNT);
 const velocitiesX = new Float32Array(PARTICLE_COUNT);
 const velocitiesY = new Float32Array(PARTICLE_COUNT);
 
@@ -77,14 +77,14 @@ function seedParticles() {
 
 for (let i = 0; i < PARTICLE_COUNT; i += 1) {
   sizes[i] = randomBetween(2, 7);
-  phases[i] = Math.random();
+  wanderPhases[i] = Math.random() * Math.PI * 2;
 }
 seedParticles();
 
 const particleGeometry = new THREE.BufferGeometry();
 particleGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
 particleGeometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
-particleGeometry.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+particleGeometry.setAttribute('aWanderPhase', new THREE.BufferAttribute(wanderPhases, 1));
 
 const particleMaterial = new THREE.ShaderMaterial({
   uniforms: {
@@ -94,31 +94,26 @@ const particleMaterial = new THREE.ShaderMaterial({
   },
   vertexShader: `
     attribute float aSize;
-    attribute float aPhase;
+    attribute float aWanderPhase;
     uniform float uTime;
     uniform float uPixelRatio;
     uniform float uEnergy;
-    varying float vColor;
     varying float vAlpha;
     void main() {
       vec4 viewPosition = modelViewMatrix * vec4(position, 1.0);
       gl_Position = projectionMatrix * viewPosition;
-      float shimmer = 0.96 + 0.04 * sin(uTime * (0.18 + uEnergy * 1.4) + aPhase * 22.0);
+      float shimmer = 0.96 + 0.04 * sin(uTime * (0.18 + uEnergy * 1.4) + aWanderPhase * 22.0);
       gl_PointSize = aSize * uPixelRatio * shimmer * (1.0 + uEnergy * 0.18);
-      vColor = fract(aPhase + position.x * 0.035 + uTime * uEnergy * 0.028);
       vAlpha = 0.78 + 0.2 * shimmer;
     }
   `,
   fragmentShader: `
-    varying float vColor;
     varying float vAlpha;
     void main() {
       float radius = length(gl_PointCoord - vec2(0.5));
       float glow = 1.0 - smoothstep(0.02, 0.5, radius);
-      vec3 aqua = vec3(0.31, 0.91, 0.79);
-      vec3 violet = vec3(0.6, 0.43, 1.0);
-      vec3 color = mix(aqua, violet, smoothstep(0.15, 0.9, vColor));
-      gl_FragColor = vec4(color, glow * vAlpha);
+      vec3 dust = vec3(0.72, 0.77, 0.76);
+      gl_FragColor = vec4(dust, glow * vAlpha);
     }
   `,
   transparent: true,
@@ -339,7 +334,7 @@ function updateParticles(deltaTime, elapsed) {
     sampleFlow(x, y);
     const inputX = sampledFlow[0];
     const inputY = sampledFlow[1];
-    const phase = phases[i] * Math.PI * 2;
+    const phase = wanderPhases[i];
     const wanderX = Math.sin(elapsed * 0.4 + phase) * 0.012;
     const wanderY = Math.sin(elapsed * 0.31 + phase * 1.73) * 0.012;
     velocitiesX[i] = (velocitiesX[i] + (inputX + wanderX) * deltaTime * 2.2) * drag;
