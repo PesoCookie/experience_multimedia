@@ -2,20 +2,15 @@ import * as THREE from 'three';
 import './style.css';
 
 const canvas = document.querySelector('#scene');
-const stage = document.querySelector('.stage');
-const cameraPreview = document.querySelector('#camera-preview');
+const stage = document.querySelector('.experience');
+const cameraFeed = document.querySelector('#camera-feed');
 const cameraToggle = document.querySelector('#camera-toggle');
 const cameraButtonLabel = document.querySelector('#camera-button-label');
 const cameraStatus = document.querySelector('#camera-status');
-const cameraPlaceholder = document.querySelector('#camera-placeholder');
 const cameraIndicator = document.querySelector('#camera-indicator');
-const cameraLabel = document.querySelector('#camera-label');
 const sceneStatus = document.querySelector('#scene-status');
+const sceneStatusLabel = document.querySelector('#scene-status-label');
 const sensitivityInput = document.querySelector('#sensitivity');
-const sensitivityValue = document.querySelector('#sensitivity-value');
-const motionValue = document.querySelector('#motion-value');
-const motionMeterFill = document.querySelector('#motion-meter-fill');
-const motionCaption = document.querySelector('#motion-caption');
 const resetButton = document.querySelector('#reset-scene');
 
 const FRAME_WIDTH = 64;
@@ -55,7 +50,7 @@ try {
 } catch (error) {
   cameraStatus.textContent = 'WebGL est indisponible dans ce navigateur.';
   cameraToggle.disabled = true;
-  sceneStatus.innerHTML = '<span class="status-dot" aria-hidden="true"></span> WEBGL INDISPONIBLE';
+  sceneStatusLabel.textContent = 'WEBGL INDISPONIBLE';
   throw new Error('Impossible d’initialiser WebGL.', { cause: error });
 }
 
@@ -71,8 +66,8 @@ function randomBetween(min, max) {
 
 function seedParticles() {
   for (let i = 0; i < PARTICLE_COUNT; i += 1) {
-    positions[i * 3] = randomBetween(-halfWidth, halfWidth);
-    positions[i * 3 + 1] = randomBetween(-halfHeight, halfHeight);
+    positions[i * 3] = (Math.random() + Math.random() - 1) * halfWidth;
+    positions[i * 3 + 1] = (Math.random() + Math.random() - 1) * halfHeight;
     positions[i * 3 + 2] = randomBetween(-0.2, 0.2);
     velocitiesX[i] = randomBetween(-0.08, 0.08);
     velocitiesY[i] = randomBetween(-0.08, 0.08);
@@ -80,7 +75,7 @@ function seedParticles() {
 }
 
 for (let i = 0; i < PARTICLE_COUNT; i += 1) {
-  sizes[i] = randomBetween(1.2, 3.8);
+  sizes[i] = randomBetween(2, 7);
   phases[i] = Math.random();
 }
 seedParticles();
@@ -107,10 +102,10 @@ const particleMaterial = new THREE.ShaderMaterial({
     void main() {
       vec4 viewPosition = modelViewMatrix * vec4(position, 1.0);
       gl_Position = projectionMatrix * viewPosition;
-      float shimmer = 0.82 + 0.18 * sin(uTime * 1.7 + aPhase * 22.0);
-      gl_PointSize = aSize * uPixelRatio * shimmer * (1.0 + uEnergy * 0.45);
-      vColor = fract(aPhase + position.x * 0.035 + uTime * 0.018);
-      vAlpha = 0.34 + 0.3 * shimmer;
+      float shimmer = 0.72 + 0.28 * sin(uTime * 1.7 + aPhase * 22.0);
+      gl_PointSize = aSize * uPixelRatio * shimmer * (1.0 + uEnergy * 0.65);
+      vColor = fract(aPhase + position.x * 0.035 + uTime * 0.028);
+      vAlpha = 0.64 + 0.3 * shimmer;
     }
   `,
   fragmentShader: `
@@ -118,9 +113,9 @@ const particleMaterial = new THREE.ShaderMaterial({
     varying float vAlpha;
     void main() {
       float radius = length(gl_PointCoord - vec2(0.5));
-      float glow = 1.0 - smoothstep(0.04, 0.5, radius);
+      float glow = 1.0 - smoothstep(0.02, 0.5, radius);
       vec3 aqua = vec3(0.31, 0.91, 0.79);
-      vec3 violet = vec3(0.49, 0.46, 1.0);
+      vec3 violet = vec3(0.6, 0.43, 1.0);
       vec3 color = mix(aqua, violet, smoothstep(0.15, 0.9, vColor));
       gl_FragColor = vec4(color, glow * vAlpha);
     }
@@ -149,14 +144,11 @@ function resize() {
 }
 
 function setCameraActive(active) {
-  cameraPlaceholder.classList.toggle('is-hidden', active);
-  cameraPreview.classList.toggle('is-visible', active);
   cameraIndicator.classList.toggle('is-active', active);
-  cameraLabel.textContent = active ? 'CAPTURE EN DIRECT' : 'CAMÉRA DÉSACTIVÉE';
   cameraButtonLabel.textContent = active ? 'Désactiver la caméra' : 'Activer la caméra';
   cameraToggle.classList.toggle('is-active', active);
   sceneStatus.classList.toggle('is-live', active);
-  sceneStatus.innerHTML = `<span class="status-dot" aria-hidden="true"></span> ${active ? 'CAPTURE LOCALE' : 'CHAMP EN VEILLE'}`;
+  sceneStatusLabel.textContent = active ? 'CAMÉRA ACTIVE' : 'MOUVEMENT LIBRE';
 }
 
 function stopCamera() {
@@ -164,16 +156,13 @@ function stopCamera() {
     for (const track of cameraStream.getTracks()) track.stop();
     cameraStream = undefined;
   }
-  cameraPreview.pause();
-  cameraPreview.srcObject = null;
+  cameraFeed.pause();
+  cameraFeed.srcObject = null;
   previousFrame = undefined;
   motionLevel = 0;
   flowX.fill(0);
   flowY.fill(0);
   cameraStatus.textContent = 'Caméra arrêtée. Ton image n’a pas été enregistrée.';
-  motionCaption.textContent = 'FLUX PARTICULAIRE — EN ATTENTE DE MOUVEMENT';
-  motionValue.textContent = '00';
-  motionMeterFill.style.transform = 'scaleX(0)';
   setCameraActive(false);
 }
 
@@ -200,18 +189,17 @@ async function startCamera() {
         cameraStatus.textContent = 'La caméra a été interrompue.';
       }
     }, { once: true });
-    cameraPreview.srcObject = cameraStream;
-    await cameraPreview.play();
+    cameraFeed.srcObject = cameraStream;
+    await cameraFeed.play();
     previousFrame = undefined;
     setCameraActive(true);
-    cameraStatus.textContent = 'Bouge doucement devant l’objectif pour créer un courant.';
-    motionCaption.textContent = 'FLUX PARTICULAIRE — MOUVEMENT EN DIRECT';
+    cameraStatus.textContent = 'Traitement local uniquement.';
   } catch (error) {
     if (cameraStream) {
       for (const track of cameraStream.getTracks()) track.stop();
       cameraStream = undefined;
     }
-    cameraPreview.srcObject = null;
+    cameraFeed.srcObject = null;
     const messages = {
       NotAllowedError: 'Autorisation refusée. Tu peux l’activer dans les réglages du navigateur.',
       NotFoundError: 'Aucune caméra n’a été détectée sur cet appareil.',
@@ -225,8 +213,10 @@ async function startCamera() {
 }
 
 function readLuminanceFrame() {
-  if (!cameraStream || cameraPreview.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return false;
-  captureContext.drawImage(cameraPreview, 0, 0, FRAME_WIDTH, FRAME_HEIGHT);
+  const videoTrack = cameraStream?.getVideoTracks()[0];
+  if (!videoTrack || videoTrack.readyState !== 'live') return false;
+  if (cameraFeed.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return false;
+  captureContext.drawImage(cameraFeed, 0, 0, FRAME_WIDTH, FRAME_HEIGHT);
   const { data } = captureContext.getImageData(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
   for (let i = 0, pixel = 0; i < lumaFrame.length; i += 1, pixel += 4) {
     lumaFrame[i] = (data[pixel] * 0.2126 + data[pixel + 1] * 0.7152 + data[pixel + 2] * 0.0722) / 255;
@@ -309,10 +299,7 @@ function estimateMotion(deltaTime) {
   previousFrame.set(lumaFrame);
   motionLevel = THREE.MathUtils.lerp(motionLevel, Math.min(1, totalStrength / 20), 0.35);
   const level = Math.round(motionLevel * 100);
-  motionValue.textContent = String(level).padStart(2, '0');
-  motionMeterFill.style.transform = `scaleX(${motionLevel})`;
-  if (level > 8) motionCaption.textContent = 'FLUX PARTICULAIRE — COURANT ACTIVÉ';
-  else motionCaption.textContent = 'FLUX PARTICULAIRE — EN ATTENTE DE MOUVEMENT';
+  sceneStatusLabel.textContent = level > 8 ? 'FLUX ACTIVÉ' : 'CAMÉRA ACTIVE';
 }
 
 const sampledFlow = new Float32Array(2);
@@ -349,9 +336,15 @@ function updateParticles(deltaTime, elapsed) {
     sampleFlow(x, y);
     const inputX = sampledFlow[0];
     const inputY = sampledFlow[1];
-    const curl = Math.sin(y * 0.8 + elapsed * 0.22 + phases[i] * 4) * 0.1;
-    velocitiesX[i] = (velocitiesX[i] + (inputX + curl) * deltaTime * 1.45) * drag;
-    velocitiesY[i] = (velocitiesY[i] + (inputY + Math.cos(x * 0.55 - elapsed * 0.2) * 0.08) * deltaTime * 1.45) * drag;
+    const leftX = x + halfWidth * 0.28;
+    const rightX = x - halfWidth * 0.28;
+    const leftVortex = Math.exp(-(leftX * leftX + y * y) / 11);
+    const rightVortex = Math.exp(-(rightX * rightX + y * y) / 11);
+    const swirlX = -y * (leftVortex - rightVortex) * 0.8;
+    const swirlY = (leftX * leftVortex + rightX * rightVortex) * 0.8;
+    const wave = Math.sin(y * 0.55 + elapsed * 0.22) * 0.16;
+    velocitiesX[i] = (velocitiesX[i] + (inputX + swirlX + wave) * deltaTime * 2.2) * drag;
+    velocitiesY[i] = (velocitiesY[i] + (inputY + swirlY) * deltaTime * 2.2) * drag;
     x += velocitiesX[i] * deltaTime;
     y += velocitiesY[i] * deltaTime;
 
@@ -372,21 +365,13 @@ cameraToggle.addEventListener('click', () => {
   else startCamera();
 });
 
-sensitivityInput.addEventListener('input', () => {
-  sensitivityValue.textContent = sensitivityInput.value;
-});
-
 resetButton.addEventListener('click', () => {
   seedParticles();
   particleGeometry.attributes.position.needsUpdate = true;
   flowX.fill(0);
   flowY.fill(0);
   motionLevel = 0;
-  motionValue.textContent = '00';
-  motionMeterFill.style.transform = 'scaleX(0)';
-  motionCaption.textContent = cameraStream
-    ? 'FLUX PARTICULAIRE — MOUVEMENT EN DIRECT'
-    : 'FLUX PARTICULAIRE — EN ATTENTE DE MOUVEMENT';
+  sceneStatusLabel.textContent = cameraStream ? 'CAMÉRA ACTIVE' : 'MOUVEMENT LIBRE';
 });
 
 window.addEventListener('beforeunload', stopCamera);
