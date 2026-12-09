@@ -4,6 +4,7 @@ import './style.css';
 const canvas = document.querySelector('#scene');
 const stage = document.querySelector('.experience');
 const cameraFeed = document.querySelector('#camera-feed');
+const cameraPlaceholder = document.querySelector('#camera-placeholder');
 const cameraToggle = document.querySelector('#camera-toggle');
 const cameraButtonLabel = document.querySelector('#camera-button-label');
 const cameraStatus = document.querySelector('#camera-status');
@@ -69,8 +70,8 @@ function seedParticles() {
     positions[i * 3] = (Math.random() + Math.random() - 1) * halfWidth;
     positions[i * 3 + 1] = (Math.random() + Math.random() - 1) * halfHeight;
     positions[i * 3 + 2] = randomBetween(-0.2, 0.2);
-    velocitiesX[i] = randomBetween(-0.08, 0.08);
-    velocitiesY[i] = randomBetween(-0.08, 0.08);
+    velocitiesX[i] = 0;
+    velocitiesY[i] = 0;
   }
 }
 
@@ -102,10 +103,10 @@ const particleMaterial = new THREE.ShaderMaterial({
     void main() {
       vec4 viewPosition = modelViewMatrix * vec4(position, 1.0);
       gl_Position = projectionMatrix * viewPosition;
-      float shimmer = 0.72 + 0.28 * sin(uTime * 1.7 + aPhase * 22.0);
-      gl_PointSize = aSize * uPixelRatio * shimmer * (1.0 + uEnergy * 0.65);
-      vColor = fract(aPhase + position.x * 0.035 + uTime * 0.028);
-      vAlpha = 0.64 + 0.3 * shimmer;
+      float shimmer = 0.96 + 0.04 * sin(uTime * (0.18 + uEnergy * 1.4) + aPhase * 22.0);
+      gl_PointSize = aSize * uPixelRatio * shimmer * (1.0 + uEnergy * 0.18);
+      vColor = fract(aPhase + position.x * 0.035 + uTime * uEnergy * 0.028);
+      vAlpha = 0.78 + 0.2 * shimmer;
     }
   `,
   fragmentShader: `
@@ -145,6 +146,8 @@ function resize() {
 
 function setCameraActive(active) {
   cameraIndicator.classList.toggle('is-active', active);
+  cameraFeed.classList.toggle('is-active', active);
+  cameraPlaceholder.classList.toggle('is-hidden', active);
   cameraButtonLabel.textContent = active ? 'Désactiver la caméra' : 'Activer la caméra';
   cameraToggle.classList.toggle('is-active', active);
   sceneStatus.classList.toggle('is-live', active);
@@ -285,7 +288,7 @@ function estimateMotion(deltaTime) {
         strength = THREE.MathUtils.clamp((averageChange - sensitivity) / (sensitivity * 3), 0, 1);
         if (speed > 0.18) {
           const interval = Math.max(deltaTime, 0.06);
-          targetX = (u * worldPerPixelX * strength * 0.8) / interval;
+          targetX = (-u * worldPerPixelX * strength * 0.8) / interval;
           targetY = (-v * worldPerPixelY * strength * 0.8) / interval;
           totalStrength += strength;
         }
@@ -336,15 +339,11 @@ function updateParticles(deltaTime, elapsed) {
     sampleFlow(x, y);
     const inputX = sampledFlow[0];
     const inputY = sampledFlow[1];
-    const leftX = x + halfWidth * 0.28;
-    const rightX = x - halfWidth * 0.28;
-    const leftVortex = Math.exp(-(leftX * leftX + y * y) / 11);
-    const rightVortex = Math.exp(-(rightX * rightX + y * y) / 11);
-    const swirlX = -y * (leftVortex - rightVortex) * 0.8;
-    const swirlY = (leftX * leftVortex + rightX * rightVortex) * 0.8;
-    const wave = Math.sin(y * 0.55 + elapsed * 0.22) * 0.16;
-    velocitiesX[i] = (velocitiesX[i] + (inputX + swirlX + wave) * deltaTime * 2.2) * drag;
-    velocitiesY[i] = (velocitiesY[i] + (inputY + swirlY) * deltaTime * 2.2) * drag;
+    const phase = phases[i] * Math.PI * 2;
+    const wanderX = Math.sin(elapsed * 0.4 + phase) * 0.012;
+    const wanderY = Math.sin(elapsed * 0.31 + phase * 1.73) * 0.012;
+    velocitiesX[i] = (velocitiesX[i] + (inputX + wanderX) * deltaTime * 2.2) * drag;
+    velocitiesY[i] = (velocitiesY[i] + (inputY + wanderY) * deltaTime * 2.2) * drag;
     x += velocitiesX[i] * deltaTime;
     y += velocitiesY[i] * deltaTime;
 

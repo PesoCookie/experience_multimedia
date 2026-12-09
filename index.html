@@ -19,7 +19,6 @@
   <body>
     <main class="experience">
       <canvas id="scene" aria-label="Champ de particules fluide et interactif"></canvas>
-      <video id="camera-feed" autoplay muted playsinline aria-hidden="true"></video>
 
       <header class="topbar">
         <a class="wordmark" href="/" aria-label="Onde">
@@ -31,6 +30,12 @@
           <span id="scene-status-label">MOUVEMENT LIBRE</span>
         </span>
       </header>
+
+      <aside class="camera-preview" aria-label="Aperçu de la caméra">
+        <video id="camera-feed" autoplay muted playsinline aria-hidden="true"></video>
+        <span class="camera-placeholder" id="camera-placeholder">CAMÉRA DÉSACTIVÉE</span>
+        <span class="camera-badge"><i aria-hidden="true"></i> LOCAL</span>
+      </aside>
 
       <section class="controls" aria-label="Contrôles">
         <button class="camera-button" id="camera-toggle" type="button">
