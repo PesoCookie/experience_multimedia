@@ -214,7 +214,11 @@ function readLuminanceFrame() {
   const videoTrack = cameraStream?.getVideoTracks()[0];
   if (!videoTrack || videoTrack.readyState !== 'live') return false;
   if (cameraFeed.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return false;
+  captureContext.save();
+  captureContext.translate(FRAME_WIDTH, 0);
+  captureContext.scale(-1, 1);
   captureContext.drawImage(cameraFeed, 0, 0, FRAME_WIDTH, FRAME_HEIGHT);
+  captureContext.restore();
   const { data } = captureContext.getImageData(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
   for (let i = 0, pixel = 0; i < lumaFrame.length; i += 1, pixel += 4) {
     lumaFrame[i] = (data[pixel] * 0.2126 + data[pixel + 1] * 0.7152 + data[pixel + 2] * 0.0722) / 255;
@@ -283,7 +287,7 @@ function estimateMotion(deltaTime) {
         strength = THREE.MathUtils.clamp((averageChange - sensitivity) / (sensitivity * 3), 0, 1);
         if (speed > 0.18) {
           const interval = Math.max(deltaTime, 0.06);
-          targetX = (-u * worldPerPixelX * strength * 0.8) / interval;
+          targetX = (u * worldPerPixelX * strength * 0.8) / interval;
           targetY = (-v * worldPerPixelY * strength * 0.8) / interval;
           totalStrength += strength;
         }
